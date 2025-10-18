@@ -35,52 +35,50 @@ def search(maze, searchMethod):
 
 
 def bfs(maze):
-    # 初始化
-    start = maze.getStart()
-    objectives = set(maze.getObjectives())  # 转换为集合便于操作
 
-    # 如果没有目标点，直接返回
+    start = maze.getStart()
+    objectives = set(maze.getObjectives())
+
     if not objectives:
         return [], 0
 
-    # 对于多目标点搜索，状态需要包含当前位置和已访问的目标点集合
-    # 状态表示：(当前位置, 已访问的目标点集合)
-    initial_state = (start, frozenset())  # 使用frozenset因为set不可哈希
+    # For multi-objective search, state needs to include current position and visited objectives set
+    # State representation: (current position, visited objectives set)
+    initial_state = (start, frozenset())
 
-    # 初始化队列，将起点加入队列
+
     q = queue.Queue()
-    q.put((initial_state, [start]))  # (状态, 路径)
+    q.put((initial_state, [start]))
 
-    # 记录已访问的状态 (位置, 已访问目标点集合)
+    # Record visited states (position, visited objectives set)
     visited = set()
     visited.add(initial_state)
 
-    # 记录探索的状态数
+    # Record number of states explored
     num_states_explored = 0
 
     while not q.empty():
         (current_pos, visited_objs), path = q.get()
         num_states_explored += 1
 
-        # 更新已访问的目标点集合
+        # Update visited objectives set
         new_visited_objs = set(visited_objs)
         if current_pos in objectives:
             new_visited_objs.add(current_pos)
 
-        # 检查是否所有目标点都已访问
+        # Check if all objectives have been visited
         if new_visited_objs == objectives:
             return path, num_states_explored
 
-        # 获取邻居节点
         neighbors = maze.getNeighbors(current_pos[0], current_pos[1])
 
         for neighbor in neighbors:
-            # 更新邻居节点的已访问目标点集合
+            # Update neighbor's visited objectives set
             neighbor_visited_objs = set(new_visited_objs)
             if neighbor in objectives:
                 neighbor_visited_objs.add(neighbor)
 
-            # 创建新的状态
+            # Create new state
             new_state = (neighbor, frozenset(neighbor_visited_objs))
 
             if new_state not in visited:
@@ -88,87 +86,87 @@ def bfs(maze):
                 new_path = path + [neighbor]
                 q.put((new_state, new_path))
 
-    # 如果没有找到路径
+    # If no path is found
     return [], num_states_explored
 
 
 def dfs(maze):
-    # 初始化
+    # Initialization
     start = maze.getStart()
-    objectives = set(maze.getObjectives())  # 转换为集合便于操作
+    objectives = set(maze.getObjectives())  # Convert to set for easier operations
 
-    # 如果没有目标点，直接返回
+    # If no objectives, return directly
     if not objectives:
         return [], 0
 
-    # 对于多目标点搜索，状态需要包含当前位置和已访问的目标点集合
-    # 状态表示：(当前位置, 已访问的目标点集合)
-    initial_state = (start, frozenset())  # 使用frozenset因为set不可哈希
+    # For multi-objective search, state needs to include current position and visited objectives set
+    # State representation: (current position, visited objectives set)
+    initial_state = (start, frozenset())  # Using frozenset because set is not hashable
 
-    # 初始化栈，将起点加入栈
-    stack = [(initial_state, [start])]  # (状态, 路径)
+    # Initialize stack and add start point
+    stack = [(initial_state, [start])]  # (state, path)
 
-    # 记录已访问的状态 (位置, 已访问目标点集合)
+    # Record visited states (position, visited objectives set)
     visited = set()
 
-    # 记录探索的状态数
+    # Record number of states explored
     num_states_explored = 0
 
     while stack:
         (current_pos, visited_objs), path = stack.pop()
 
-        # 更新已访问的目标点集合
+        # Update visited objectives set
         new_visited_objs = set(visited_objs)
         if current_pos in objectives:
             new_visited_objs.add(current_pos)
 
-        # 创建当前状态
+        # Create current state
         current_state = (current_pos, frozenset(new_visited_objs))
 
-        # 如果已经访问过该状态，跳过
+        # If this state has already been visited, skip
         if current_state in visited:
             continue
 
         visited.add(current_state)
         num_states_explored += 1
 
-        # 检查是否所有目标点都已访问
+        # Check if all objectives have been visited
         if new_visited_objs == objectives:
             return path, num_states_explored
 
-        # 获取邻居节点
+        # Get neighbor nodes
         neighbors = maze.getNeighbors(current_pos[0], current_pos[1])
 
-        # 为了保持与示例一致的顺序，我们逆序添加邻居节点
+        # To maintain consistent order with examples, we add neighbor nodes in reverse order
         for neighbor in reversed(neighbors):
-            # 更新邻居节点的已访问目标点集合
+            # Update neighbor's visited objectives set
             neighbor_visited_objs = set(new_visited_objs)
             if neighbor in objectives:
                 neighbor_visited_objs.add(neighbor)
 
-            # 创建新的状态
+            # Create new state
             new_state = (neighbor, frozenset(neighbor_visited_objs))
 
-            # 注意：DFS中我们不立即检查visited，而是在弹出时检查
+            # Note: In DFS we don't immediately check visited, but check when popping
             new_path = path + [neighbor]
             stack.append((new_state, new_path))
 
-    # 如果没有找到路径
+    # If no path is found
     return [], num_states_explored
 
 
 def greedy(maze):
-    # 初始化
+    # Initialization
     start = maze.getStart()
-    objectives = set(maze.getObjectives())  # 转换为集合便于操作
+    objectives = set(maze.getObjectives())  # Convert to set for easier operations
 
-    # 如果没有目标点，直接返回
+    # If no objectives, return directly
     if not objectives:
         return [], 0
 
-    # 计算到未访问目标点的最小曼哈顿距离
+    # Calculate minimum Manhattan distance to unvisited objectives
     def heuristic(pos, visited_objs):
-        # 找到所有未访问的目标点
+        # Find all unvisited objectives
         unvisited_objs = objectives - visited_objs
         if not unvisited_objs:
             return 0
@@ -179,53 +177,53 @@ def greedy(maze):
             min_dist = min(min_dist, dist)
         return min_dist
 
-    # 对于多目标点搜索，状态需要包含当前位置和已访问的目标点集合
-    # 状态表示：(当前位置, 已访问的目标点集合)
-    initial_state = (start, frozenset())  # 使用frozenset因为set不可哈希
+    # For multi-objective search, state needs to include current position and visited objectives set
+    # State representation: (current position, visited objectives set)
+    initial_state = (start, frozenset())  # Using frozenset because set is not hashable
 
-    # 初始化优先队列
-    # (启发式值, 当前状态, 路径)
+    # Initialize priority queue
+    # (heuristic value, current state, path)
     pq = []
     heapq.heappush(pq, (heuristic(start, set()), initial_state, [start]))
 
-    # 记录已访问的状态 (位置, 已访问目标点集合)
+    # Record visited states (position, visited objectives set)
     visited = set()
 
-    # 记录探索的状态数
+    # Record number of states explored
     num_states_explored = 0
 
     while pq:
         _, (current_pos, visited_objs), path = heapq.heappop(pq)
 
-        # 更新已访问的目标点集合
+        # Update visited objectives set
         new_visited_objs = set(visited_objs)
         if current_pos in objectives:
             new_visited_objs.add(current_pos)
 
-        # 创建当前状态
+        # Create current state
         current_state = (current_pos, frozenset(new_visited_objs))
 
-        # 如果已经访问过该状态，跳过
+        # If this state has already been visited, skip
         if current_state in visited:
             continue
 
         visited.add(current_state)
         num_states_explored += 1
 
-        # 检查是否所有目标点都已访问
+        # Check if all objectives have been visited
         if new_visited_objs == objectives:
             return path, num_states_explored
 
-        # 获取邻居节点
+        # Get neighbor nodes
         neighbors = maze.getNeighbors(current_pos[0], current_pos[1])
 
         for neighbor in neighbors:
-            # 更新邻居节点的已访问目标点集合
+            # Update neighbor's visited objectives set
             neighbor_visited_objs = set(new_visited_objs)
             if neighbor in objectives:
                 neighbor_visited_objs.add(neighbor)
 
-            # 创建新的状态
+            # Create new state
             new_state = (neighbor, frozenset(neighbor_visited_objs))
 
             if new_state not in visited:
@@ -235,55 +233,55 @@ def greedy(maze):
                     (heuristic(neighbor, neighbor_visited_objs), new_state, new_path),
                 )
 
-    # 如果没有找到路径
+    # If no path is found
     return [], num_states_explored
 
 
 def astar(maze):
-    # 初始化
+    # Initialization
     start = maze.getStart()
-    objectives = set(maze.getObjectives())  # 转换为集合便于操作
+    objectives = set(maze.getObjectives())  # Convert to set for easier operations
 
-    # 如果没有目标点，直接返回
+    # If no objectives, return directly
     if not objectives:
         return [], 0
 
-    # 计算到未访问目标点的最小生成树长度（用于启发式函数）
+    # Calculate minimum spanning tree length to unvisited objectives (for heuristic function)
     def heuristic(pos, visited_objs):
-        # 找到所有未访问的目标点
+        # Find all unvisited objectives
         unvisited_objs = list(objectives - visited_objs)
         if not unvisited_objs:
             return 0
 
-        # 如果只有一个未访问的目标点，直接返回曼哈顿距离
+        # If only one unvisited objective, return Manhattan distance directly
         if len(unvisited_objs) == 1:
             obj = unvisited_objs[0]
             return abs(pos[0] - obj[0]) + abs(pos[1] - obj[1])
 
-        # 如果有多个未访问的目标点，计算最小生成树的长度作为启发式值
-        # 这是一个可采纳的启发式函数，因为它不会高估实际代价
+        # If multiple unvisited objectives, calculate minimum spanning tree length as heuristic value
+        # This is an admissible heuristic function because it never overestimates the actual cost
         points = [pos] + unvisited_objs
         n = len(points)
         
-        # 使用 Prim 算法计算最小生成树
-        # 初始化距离数组
+        # Use Prim's algorithm to calculate minimum spanning tree
+        # Initialize distance array
         min_dist = [float('inf')] * n
         in_mst = [False] * n
         min_dist[0] = 0
         mst_weight = 0
         
         for _ in range(n):
-            # 找到距离最小的未访问点
+            # Find the unvisited point with minimum distance
             u = -1
             for v in range(n):
                 if not in_mst[v] and (u == -1 or min_dist[v] < min_dist[u]):
                     u = v
             
-            # 将该点加入 MST
+            # Add this point to MST
             in_mst[u] = True
             mst_weight += min_dist[u]
             
-            # 更新其他点到 MST 的距离
+            # Update distances from other points to MST
             for v in range(n):
                 if not in_mst[v]:
                     dist = abs(points[u][0] - points[v][0]) + abs(points[u][1] - points[v][1])
@@ -291,65 +289,65 @@ def astar(maze):
         
         return mst_weight
 
-    # 对于多目标点搜索，状态需要包含当前位置和已访问的目标点集合
-    # 状态表示：(当前位置, 已访问的目标点集合)
-    initial_state = (start, frozenset())  # 使用frozenset因为set不可哈希
+    # For multi-objective search, state needs to include current position and visited objectives set
+    # State representation: (current position, visited objectives set)
+    initial_state = (start, frozenset())  # Using frozenset because set is not hashable
 
-    # 初始化优先队列
-    # (f_score, g_score, 当前状态, 路径)
+    # Initialize priority queue
+    # (f_score, g_score, current state, path)
     pq = []
     initial_g = 0
     initial_h = heuristic(start, set())
     initial_f = initial_g + initial_h
     heapq.heappush(pq, (initial_f, initial_g, initial_state, [start]))
 
-    # 记录到每个状态的最短距离
+    # Record shortest distance to each state
     g_score = {initial_state: 0}
 
-    # 记录探索的状态数
+    # Record number of states explored
     num_states_explored = 0
 
     while pq:
         _, current_g, (current_pos, visited_objs), path = heapq.heappop(pq)
 
-        # 更新已访问的目标点集合
+        # Update visited objectives set
         new_visited_objs = set(visited_objs)
         if current_pos in objectives:
             new_visited_objs.add(current_pos)
 
-        # 创建当前状态
+        # Create current state
         current_state = (current_pos, frozenset(new_visited_objs))
 
-        # 如果已经找到更短的路径到当前状态，跳过
+        # If a shorter path to current state has already been found, skip
         if current_g > g_score.get(current_state, float("inf")):
             continue
 
         num_states_explored += 1
 
-        # 检查是否所有目标点都已访问
+        # Check if all objectives have been visited
         if new_visited_objs == objectives:
             return path, num_states_explored
 
-        # 获取邻居节点
+        # Get neighbor nodes
         neighbors = maze.getNeighbors(current_pos[0], current_pos[1])
 
         for neighbor in neighbors:
-            # 更新邻居节点的已访问目标点集合
+            # Update neighbor's visited objectives set
             neighbor_visited_objs = set(new_visited_objs)
             if neighbor in objectives:
                 neighbor_visited_objs.add(neighbor)
 
-            # 创建新的状态
+            # Create new state
             neighbor_state = (neighbor, frozenset(neighbor_visited_objs))
 
             tentative_g = current_g + 1
 
-            # 如果找到更短的路径到邻居状态
+            # If a shorter path to neighbor state is found
             if tentative_g < g_score.get(neighbor_state, float("inf")):
                 g_score[neighbor_state] = tentative_g
                 f_score = tentative_g + heuristic(neighbor, neighbor_visited_objs)
                 new_path = path + [neighbor]
                 heapq.heappush(pq, (f_score, tentative_g, neighbor_state, new_path))
 
-    # 如果没有找到路径
+    # If no path is found
     return [], num_states_explored
