@@ -31,11 +31,11 @@ def search(maze, searchMethod):
         "dfs": dfs,
         "greedy": greedy,
         "astar": astar,
+        "astar_suboptimal": astar_suboptimal,
     }.get(searchMethod)(maze)
 
 
 def bfs(maze):
-
     start = maze.getStart()
     objectives = set(maze.getObjectives())
 
@@ -45,7 +45,6 @@ def bfs(maze):
     # For multi-objective search, state needs to include current position and visited objectives set
     # State representation: (current position, visited objectives set)
     initial_state = (start, frozenset())
-
 
     q = queue.Queue()
     q.put((initial_state, [start]))
@@ -262,31 +261,33 @@ def astar(maze):
         # This is an admissible heuristic function because it never overestimates the actual cost
         points = [pos] + unvisited_objs
         n = len(points)
-        
+
         # Use Prim's algorithm to calculate minimum spanning tree
         # Initialize distance array
-        min_dist = [float('inf')] * n
+        min_dist = [float("inf")] * n
         in_mst = [False] * n
         min_dist[0] = 0
         mst_weight = 0
-        
+
         for _ in range(n):
             # Find the unvisited point with minimum distance
             u = -1
             for v in range(n):
                 if not in_mst[v] and (u == -1 or min_dist[v] < min_dist[u]):
                     u = v
-            
+
             # Add this point to MST
             in_mst[u] = True
             mst_weight += min_dist[u]
-            
+
             # Update distances from other points to MST
             for v in range(n):
                 if not in_mst[v]:
-                    dist = abs(points[u][0] - points[v][0]) + abs(points[u][1] - points[v][1])
+                    dist = abs(points[u][0] - points[v][0]) + abs(
+                        points[u][1] - points[v][1]
+                    )
                     min_dist[v] = min(min_dist[v], dist)
-        
+
         return mst_weight
 
     # For multi-objective search, state needs to include current position and visited objectives set
@@ -351,3 +352,111 @@ def astar(maze):
 
     # If no path is found
     return [], num_states_explored
+
+
+def astar_suboptimal(maze):
+    """
+    优化后的次优A*搜索算法，用于处理bigDots等大型迷宫。
+    核心改进：使用贪心的最近邻策略，极大缩减状态空间。
+    """
+    start = maze.getStart()
+    objectives = set(maze.getObjectives())
+
+    if not objectives:
+        return [], 0
+
+    # 初始化：当前状态仅包含位置信息。使用一个集合动态跟踪未访问目标点。
+    current_pos = start
+    unvisited = set(objectives)  # 全局维护未访问的点
+    path = [start]
+    num_states_explored = 0
+
+    # 辅助函数：计算到最近未访问目标点的曼哈顿距离
+    def nearest_target_heuristic(pos, targets):
+        if not targets:
+            return 0
+        min_dist = float("inf")
+        for target in targets:
+            dist = abs(pos[0] - target[0]) + abs(pos[1] - target[1])
+            if dist < min_dist:
+                min_dist = dist
+        # 使用权重因子加速搜索，但会牺牲最优性
+        weight_factor = 2.0  # 可以调整这个权重
+        return weight_factor * min_dist
+
+    # 只要还有未访问的目标点，就继续寻找路径
+    while unvisited:
+        # 本次搜索的“终点”设置为当前状态下最近的未访问目标点
+        # 这实际上将多目标问题分解为多个单目标问题
+        current_target = min(
+            unvisited,
+            key=lambda t: abs(current_pos[0] - t[0]) + abs(current_pos[1] - t[1]),
+        )
+
+        # 使用A*算法寻找从当前点到最近目标点的路径
+        segment_path, segment_states = _find_path_to_target(
+            maze, current_pos, current_target, nearest_target_heuristic
+        )
+
+        if not segment_path:
+            # 如果连到最近目标的路径都找不到，说明整体无解
+            return [], num_states_explored
+
+        # 将找到的路径段（去掉起点，因为它是当前的current_pos）添加到总路径中
+        path.extend(segment_path[1:])
+        num_states_explored += segment_states
+
+        # 更新当前位置为本次到达的目标点
+        current_pos = segment_path[-1]
+        # 从未访问集合中移除该目标点
+        unvisited.remove(current_pos)
+
+    return path, num_states_explored
+
+
+def _find_path_to_target(maze, start, target, heuristic_func):
+    """
+    使用A*算法寻找从起点到单个目标点的路径。
+    此函数内部使用标准A*，但状态仅为坐标，极大简化了问题。
+    """
+    # 初始化开放列表（优先队列）和关闭集合
+    open_list = []
+    # 每个节点的状态：（位置）
+    start_g = 0
+    start_h = heuristic_func(start, {target})
+    start_f = start_g + start_h
+    heapq.heappush(open_list, (start_f, start_g, start, [start]))  # 在路径中记录历史
+
+    g_score = {start: 0}
+    closed_set = set()
+    states_explored = 0
+
+    while open_list:
+        _, current_g, current_pos, current_path = heapq.heappop(open_list)
+
+        if current_pos in closed_set:
+            continue
+
+        closed_set.add(current_pos)
+        states_explored += 1
+
+        # 如果到达目标点
+        if current_pos == target:
+            return current_path, states_explored  # 返回从起点到该目标的路径
+
+        neighbors = maze.getNeighbors(current_pos[0], current_pos[1])
+        for neighbor in neighbors:
+            if neighbor in closed_set:
+                continue
+
+            tentative_g = current_g + 1
+
+            # 如果找到到邻居的更短路径，或该邻居尚未被探索
+            if tentative_g < g_score.get(neighbor, float("inf")):
+                g_score[neighbor] = tentative_g
+                h_value = heuristic_func(neighbor, {target})
+                f_value = tentative_g + h_value
+                new_path = current_path + [neighbor]
+                heapq.heappush(open_list, (f_value, tentative_g, neighbor, new_path))
+
+    return [], states_explored  # 未找到路径

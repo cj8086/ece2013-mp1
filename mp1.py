@@ -240,7 +240,7 @@ if __name__ == "__main__":
         dest="search",
         type=str,
         default="bfs",
-        choices=["bfs", "dfs", "greedy", "astar"],
+        choices=["bfs", "dfs", "greedy", "astar", "astar_suboptimal"],
         help="search method - default bfs",
     )
     parser.add_argument(
